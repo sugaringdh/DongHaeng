@@ -114,6 +114,7 @@ class RouteRequest(BaseModel):
     user_type: str # "general", "senior", "wheelchair", "blind"
 
 @app.post("/api/v1/navigation/route", tags=["S1: Wayfinding"])
+@app.post("/v1/navigation/route", tags=["S1: Wayfinding"])
 async def get_route(request: RouteRequest):
     if request.start_node not in NODES or request.end_node not in NODES:
         raise HTTPException(status_code=400, detail="Start or End node does not exist in the hospital database.")
@@ -192,6 +193,7 @@ def call_mindlogic_gateway(raw_text: str) -> str:
     return ""
 
 @app.post("/api/v1/medical/simplify", tags=["S3: Medical Translation"])
+@app.post("/v1/medical/simplify", tags=["S3: Medical Translation"])
 async def simplify_medical_text(request: SimplifyRequest):
     text = request.raw_text
     simplified_content = ""
@@ -229,6 +231,7 @@ async def simplify_medical_text(request: SimplifyRequest):
 
 # --- Health Check Endpoint ---
 @app.get("/", tags=["System"])
+@app.get("/api", tags=["System"])
 async def root():
     return {
         "app_name": "DongHaeng MVP Backend API",
