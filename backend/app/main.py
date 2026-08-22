@@ -166,7 +166,7 @@ def call_mindlogic_gateway(raw_text: str) -> str:
     prompt = f"[입력 용어]: {raw_text}\n[쉬운 설명]:"
     
     payload = {
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.5-flash",
         "messages": [
             {"role": "system", "content": system_instruction},
             {"role": "user", "content": prompt}
