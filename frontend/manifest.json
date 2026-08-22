@@ -1,0 +1,18 @@
+{
+  "name": "동행 - 고령자용 AI 의료 동반자",
+  "short_name": "동행",
+  "description": "실리콘밸리 자문을 반영하여 설계된 고령자용 병원 동행 서비스 MVP",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#e07a2f",
+  "theme_color": "#e07a2f",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3050/3050525.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

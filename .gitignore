@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.DS_Store
+*.log
+ppt/
+*.pdf
+*.hwp
+*.hwpx
+*.docx

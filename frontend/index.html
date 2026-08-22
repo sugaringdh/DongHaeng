@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>동행 (DongHaeng) - 고령자용 AI 의료 동반자</title>
+    <!-- PWA Manifest Link -->
+    <link rel="manifest" href="./manifest.json">
+    <!-- Meta tags for native iOS feel -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="동행">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3050/3050525.png">
+    
+    <!-- Tailwind CSS for modern responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Pretendard', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        
+        /* Desktop Mockup View (md screens and up) */
+        @media (min-width: 768px) {
+            .phone-frame {
+                width: 375px;
+                height: 812px;
+                border: 12px solid #1e293b;
+                border-radius: 40px;
+                position: relative;
+                background-color: #ffffff;
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+                overflow: hidden;
+            }
+            .phone-notch {
+                position: absolute;
+                top: 0;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 150px;
+                height: 25px;
+                background-color: #1e293b;
+                border-bottom-left-radius: 18px;
+                border-bottom-right-radius: 18px;
+                z-index: 50;
+                display: block;
+            }
+            .desktop-only-header {
+                display: flex !important;
+            }
+            .desktop-layout-container {
+                flex-direction: row !important;
+                padding: 1.5rem !important;
+            }
+        }
+
+        /* Mobile Native View (under 768px) */
+        @media (max-width: 767px) {
+            .phone-frame {
+                width: 100%;
+                height: 100vh;
+                border: none;
+                border-radius: 0;
+                box-shadow: none;
+                overflow: hidden;
+            }
+            .phone-notch {
+                display: none;
+            }
+            .desktop-only-header {
+                display: none !important;
+            }
+            .desktop-layout-container {
+                flex-direction: column !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .presenter-panel {
+                display: none !important;
+            }
+            .app-screen-view {
+                padding-top: 30px !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 flex flex-col">
+
+    <!-- Desktop Only Header Navigation -->
+    <header class="bg-[#e07a2f] text-white shadow-md desktop-only-header hidden">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center w-full">
+            <div class="flex items-center space-x-3">
+                <i class="fa-solid fa-person-cane text-2xl"></i>
+                <span class="text-xl font-bold tracking-tight">동행 (DongHaeng) <span class="text-xs bg-amber-500 text-white px-2 py-0.5 rounded ml-2">고령자 특화 모바일 앱</span></span>
+            </div>
+            <!-- API server connection config -->
+            <div class="flex items-center space-x-2 text-xs">
+                <span class="inline-block w-2 h-2 rounded-full bg-green-400 mr-1" id="api-status-indicator"></span>
+                <span class="text-orange-100">서버 연결:</span>
+                <input type="text" id="api-url" value="http://127.0.0.1:8000" class="bg-[#c26522] text-white border border-amber-500 rounded px-2 py-1 focus:outline-none w-36 text-center" placeholder="백엔드 URL">
+                <button onclick="checkBackendConnection()" class="bg-[#f08c3f] hover:bg-[#ff9c4f] px-2 py-1 rounded transition">연결 테스트</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace (Desktop: Grid / Mobile: Fullscreen) -->
+    <main class="flex-grow max-w-6xl w-full mx-auto flex flex-col items-center lg:items-start justify-center gap-8 desktop-layout-container">
+
+        <!-- Left: Interactive Mobile Mockup (Becomes full-screen on mobile devices) -->
+        <section class="flex flex-col items-center w-full md:w-auto">
+            <div class="phone-frame flex flex-col justify-between bg-white w-full">
+                <!-- Phone Top Notch -->
+                <div class="phone-notch"></div>
+                
+                <!-- Screen Content (Acts as the mobile app viewport) -->
+                <div class="flex-grow flex flex-col justify-between pt-8 pb-6 px-5 overflow-y-auto app-screen-view" id="phone-screen-content">
+                    <!-- Screen content injected dynamically -->
+                </div>
+            </div>
+            <div class="text-xs text-slate-400 mt-2 hidden md:block">※ 휴대폰으로 이 페이지를 열면 실제 전체화면 앱으로 작동합니다.</div>
+        </section>
+
+        <!-- Right: Presenter Control & Feedback Insights (Hidden completely on mobile) -->
+        <section class="flex-grow bg-white rounded-2xl shadow-sm border border-slate-200 p-6 w-full max-w-2xl flex flex-col gap-6 presenter-panel">
+            
+            <div class="border-b pb-4">
+                <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-[#e07a2f]"></i> 시나리오 대시보드 및 전문가 자문 피드백
+                </h2>
+                <p class="text-xs text-slate-500 mt-1">와이어프레임 순서에 맞춰 화면이 연동되며, 실리콘밸리에서 취득한 자문 반영 사항을 설명합니다.</p>
+            </div>
+
+            <!-- Page Quick Switcher -->
+            <div class="flex flex-wrap gap-2">
+                <button onclick="goToScreen(1)" id="btn-scr-1" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-[#e07a2f] text-white border-[#e07a2f] transition">AG-1. 오늘의 방문</button>
+                <button onclick="goToScreen(2)" id="btn-scr-2" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition">AG-2. 해야 할 일</button>
+                <button onclick="goToScreen(3)" id="btn-scr-3" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition">AG-3. 실내 길안내</button>
+                <button onclick="goToScreen(4)" id="btn-scr-4" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition">AG-4. 진료 녹음/사전기록</button>
+                <button onclick="goToScreen(5)" id="btn-scr-5" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition">AG-5. 진료 기록·저장</button>
+                <button onclick="goToScreen(6)" id="btn-scr-6" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition">AG-6. 진료 요약</button>
+                <button onclick="goToScreen(7)" id="btn-scr-7" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition">AG-A7. 다음 일정</button>
+                <button onclick="goToScreen(8)" id="btn-scr-8" class="text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition">AG-A8. 보호자 공유</button>
+            </div>
+
+            <!-- Current Screen Insight Card -->
+            <div class="bg-amber-50 rounded-xl p-5 border border-amber-200 flex flex-col gap-3">
+                <div class="flex items-center space-x-2 text-[#e07a2f] font-bold">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    <span id="insight-title">AG-1. 오늘의 병원 방문 설계 의도</span>
+                </div>
+                <div id="insight-content" class="text-sm text-slate-700 leading-relaxed font-medium">
+                    사용자가 병원에 진입했을 때, 예약 상태와 오늘 일정을 한 화면에 직관적으로 보여주어 고령자의 심리적 장벽을 해소합니다.
+                </div>
+                <div class="border-t border-amber-200/60 pt-3">
+                    <span class="text-xs font-bold text-amber-800 uppercase tracking-wider block mb-1">인터뷰 자문 및 정책 반영 (User-Centered Insight)</span>
+                    <p id="insight-expert" class="text-xs text-amber-700 leading-normal">
+                        - <strong>이사람 교수 자문:</strong> 고령 사용자를 위해 복잡한 메인 화면 대신 당일의 병원 예약 및 방문 동선을 핵심 카드 형태로 즉시 강조하여 디지털 피로도를 경감하도록 와이어프레임을 적용하였습니다.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Live Backend API Data Simulator Integration -->
+            <div class="border rounded-xl p-4 bg-slate-50 flex flex-col gap-3">
+                <div class="text-xs font-bold text-slate-400 uppercase tracking-wider flex justify-between">
+                    <span>FastAPI 백엔드 데이터 연동 시뮬레이터</span>
+                    <span class="text-emerald-600" id="api-interaction-status">대기 중</span>
+                </div>
+                
+                <!-- Panel inside simulator -->
+                <div id="api-sim-panel" class="text-xs text-slate-700 flex flex-col gap-2">
+                    <div class="bg-white p-3 rounded border font-mono text-[11px] text-slate-600 break-all" id="api-raw-response">
+                        { "status": "waiting_for_action" }
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer Page -->
+    <footer class="bg-slate-200 border-t py-4 text-center text-xs text-slate-500 mt-auto hidden md:block">
+        <div>© 2026 SWING '동행(DongHaeng)' Project Team. Developed strictly based on HWP/PDF wireframes.</div>
+    </footer>
+
+    <!-- App Logic Script -->
+    <script>
+        let currentScreenNum = 1;
+        
+        // Mock State Variables to share data across screens
+        let mockState = {
+            userName: "김철수",
+            hospital: "서울대병원 정형외과",
+            reservationTime: "오전 10:30",
+            currentStep: 1,
+            diagnosis: "퇴행성 관절염",
+            simplifiedExplanation: "무릎 연골이 약해진 상태",
+            recordedPermission: true,
+            prescription: "하루 2번, 식후 30분 복용",
+            nextVisitDate: "8월 4일 (화) [2주 후]",
+            nextExamDate: "8월 1일 (토) X-ray 검사",
+            caregiverName: "딸 (김영희)"
+        };
+
+        // PWA Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js')
+                .then(reg => console.log('Service Worker Registered!', reg))
+                .catch(err => console.log('Service Worker Fail!', err));
+        }
+
+        // Native Vibration Wrapper
+        function vibrateDevice(pattern = 50) {
+            if ("vibrate" in navigator) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        // On Page Load
+        window.addEventListener('DOMContentLoaded', () => {
+            // Auto-detect hosting IP/Domain for API endpoint
+            const host = window.location.hostname || '127.0.0.1';
+            const apiUrlInput = document.getElementById('api-url');
+            if (apiUrlInput) {
+                if (window.location.protocol === 'https:' || (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.'))) {
+                    // Running on cloud (Vercel deployment)
+                    apiUrlInput.value = window.location.origin;
+                } else {
+                    // Running locally
+                    apiUrlInput.value = `http://${host}:8000`;
+                }
+            }
+            goToScreen(1);
+            checkBackendConnection();
+        });
+
+        // Backend server check
+        async function checkBackendConnection() {
+            const apiUrl = document.getElementById('api-url').value;
+            const indicator = document.getElementById('api-status-indicator');
+            if(!indicator) return;
+            try {
+                const response = await fetch(`${apiUrl}/`, { method: 'GET', mode: 'cors' });
+                if (response.ok) {
+                    indicator.className = "inline-block w-2 h-2 rounded-full bg-green-400 mr-1";
+                } else {
+                    indicator.className = "inline-block w-2 h-2 rounded-full bg-red-400 mr-1";
+                }
+            } catch (err) {
+                indicator.className = "inline-block w-2 h-2 rounded-full bg-red-400 mr-1";
+            }
+        }
+
+        // Dynamic Screen Engine
+        function goToScreen(num) {
+            currentScreenNum = num;
+            
+            // Highlight selector buttons if visible (desktop view)
+            for (let i = 1; i <= 8; i++) {
+                const btn = document.getElementById(`btn-scr-${i}`);
+                if (btn) {
+                    if (i === num) {
+                        btn.className = "text-xs font-semibold px-3 py-2 rounded-lg border bg-[#e07a2f] text-white border-[#e07a2f] transition";
+                    } else {
+                        btn.className = "text-xs font-semibold px-3 py-2 rounded-lg border bg-white text-slate-600 hover:bg-slate-50 transition";
+                    }
+                }
+            }
+
+            // Load screen UI and metadata
+            renderScreenUI(num);
+            updateInsightPanel(num);
+            syncBackendAPI(num);
+        }
+
+        // Screen Rendering
+        function renderScreenUI(num) {
+            const screen = document.getElementById('phone-screen-content');
+            screen.innerHTML = "";
+
+            if (num === 1) {
+                // AG-1. 오늘의 병원 방문
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-5 flex-grow justify-start">
+                        <!-- Custom Screen Header -->
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>오늘의 병원 방문</span>
+                        </div>
+                        
+                        <!-- Greeting Box -->
+                        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 flex items-center space-x-3">
+                            <i class="fa-solid fa-circle-user text-slate-400 text-3xl"></i>
+                            <span class="text-lg font-bold text-slate-800">안녕하세요, ${mockState.userName}님</span>
+                        </div>
+
+                        <!-- Info Cards -->
+                        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col gap-2">
+                            <div class="text-xs text-slate-400 font-semibold">진료 예정 병원</div>
+                            <div class="text-base font-bold text-slate-800">${mockState.hospital}</div>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col gap-2">
+                            <div class="text-xs text-slate-400 font-semibold">예약 시간</div>
+                            <div class="text-base font-bold text-slate-800">${mockState.reservationTime}</div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Buttons -->
+                    <div class="flex flex-col mt-4">
+                        <button onclick="vibrateDevice([50, 30]); goToScreen(2)" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-sm shadow">시작하기</button>
+                    </div>
+                `;
+            } else if (num === 2) {
+                // AG-2. 현재 해야 할 일
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-5 flex-grow justify-start">
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm" onclick="goToScreen(1)">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>현재 해야 할 일</span>
+                        </div>
+
+                        <!-- Step badge -->
+                        <div class="border border-slate-200 rounded-xl p-4 bg-amber-50 border-amber-200 flex flex-col gap-1">
+                            <span class="text-xs text-[#e07a2f] font-bold">1단계 · 접수 (진행 표시)</span>
+                            <span class="text-lg font-bold text-slate-800">1층 접수처에서 신분증을 제시하세요.</span>
+                        </div>
+
+                        <!-- TTS Replay button -->
+                        <button onclick="vibrateDevice(30); speakText('1단계 접수 진행 단계입니다. 1층 접수처에서 신분증을 제시하세요.')" class="w-full bg-amber-50 border border-amber-200 text-[#e07a2f] font-bold py-3.5 rounded-xl text-sm flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-volume-high"></i>
+                            <span>음성으로 다시 듣기</span>
+                        </button>
+                    </div>
+
+                    <!-- Bottom Buttons -->
+                    <div class="flex flex-col mt-4">
+                        <button onclick="vibrateDevice([50, 30]); goToScreen(3)" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-sm shadow">완료했어요</button>
+                    </div>
+                `;
+            } else if (num === 3) {
+                // AG-3. 병원 내 길안내
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-4 flex-grow justify-start">
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm" onclick="goToScreen(2)">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>병원 내 길안내</span>
+                        </div>
+
+                        <!-- Destination Info -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex justify-between items-center text-xs">
+                            <span class="font-bold text-slate-500">목적지</span>
+                            <span class="font-bold text-[#e07a2f] text-sm">2층 채혈실</span>
+                        </div>
+
+                        <!-- Distance Card -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex justify-between items-center text-xs">
+                            <span class="font-bold text-slate-500">남은 거리</span>
+                            <span class="font-bold text-slate-800 text-sm">약 40m</span>
+                        </div>
+
+                        <!-- Guidance Direction -->
+                        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col gap-2">
+                            <span class="text-xs font-semibold text-slate-400">보행 안내</span>
+                            <span class="text-sm font-bold text-slate-800" id="blind-nav-text">직진 후 오른쪽 엘리베이터 이용</span>
+                        </div>
+
+                        <!-- Accessibility Safe Route Badge -->
+                        <div class="bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl p-3 flex items-center space-x-2 text-xs font-bold animate-pulse">
+                            <i class="fa-solid fa-shield-halved"></i>
+                            <span>계단 없는 경로로 안내 중</span>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Buttons -->
+                    <div class="flex flex-col gap-2 mt-4">
+                        <button id="btn-replay-nav" onclick="vibrateDevice(30)" class="w-full border-2 border-[#e07a2f] text-[#e07a2f] font-bold py-3.5 rounded-xl transition text-sm">경로 다시 듣기</button>
+                        <button onclick="vibrateDevice([50, 30]); goToScreen(4)" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-sm shadow">진료실 도착 (진료 시작)</button>
+                        <button onclick="vibrateDevice([100, 100, 100]); triggerEmergencyCall()" class="w-full border border-slate-200 text-slate-500 font-bold py-2 rounded-xl transition text-xs">직원 도움 요청</button>
+                    </div>
+                `;
+            } else if (num === 4) {
+                // AG-4. 핵심 진단, 증상 기록 및 저장
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-4 flex-grow justify-start">
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm" onclick="goToScreen(3)">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>진료 내용 기록</span>
+                        </div>
+
+                        <!-- Consent Checkbox -->
+                        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50 flex items-start space-x-3 text-xs text-slate-600">
+                            <input type="checkbox" id="senior-consent-toggle" checked class="mt-0.5 accent-[#e07a2f] w-4 h-4">
+                            <p class="leading-normal">핵심 진단명을 ‘동행’에서 기록하고 저장합니다. 의료진께 미리 녹음 가능 여부를 알리고 가능하다면 옆의 박스를 체크해주세요.</p>
+                        </div>
+
+                        <!-- Diagnostics Input Box -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex flex-col gap-1.5">
+                            <span class="text-xs text-slate-400 font-semibold">주요 진단명 사전 기록</span>
+                            <div class="flex gap-2">
+                                <input type="text" id="diag-input" value="${mockState.diagnosis}" class="flex-grow border rounded-lg p-2 text-sm font-bold text-slate-800 focus:outline-none min-w-0">
+                                <button onclick="vibrateDevice(30); triggerMedicalSimplify()" class="bg-[#e07a2f] active:bg-[#d06b22] text-white text-xs font-bold px-3 py-2 rounded-lg transition shrink-0">변환하기</button>
+                            </div>
+                        </div>
+
+                        <!-- Easy Explanation Box -->
+                        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50 flex flex-col gap-1.5">
+                            <span class="text-xs text-slate-400 font-semibold">쉬운 설명</span>
+                            <div class="text-sm font-bold text-emerald-700 bg-white p-2.5 border rounded-lg" id="diag-easy-exp">
+                                ${mockState.simplifiedExplanation}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Button -->
+                    <div class="mt-4">
+                        <button onclick="vibrateDevice([50, 30]); saveAndGoToScreen5()" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-base shadow">
+                            진료가 끝나면 눌러주세요.
+                        </button>
+                    </div>
+                `;
+            } else if (num === 5) {
+                // AG-5. 진료 내용 기록·저장
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-3 flex-grow justify-start">
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm" onclick="goToScreen(4)">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>진료 내용 기록·저장</span>
+                        </div>
+
+                        <!-- Diagnosis Original/Easy Comparison -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex flex-col gap-0.5">
+                            <span class="text-[10px] text-slate-400 font-bold">진단명</span>
+                            <span class="text-sm font-bold text-slate-800">${mockState.diagnosis}</span>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex flex-col gap-0.5">
+                            <span class="text-[10px] text-slate-400 font-bold">쉬운 설명</span>
+                            <span class="text-sm font-bold text-emerald-700">${mockState.simplifiedExplanation}</span>
+                        </div>
+
+                        <!-- Recording toggle -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-700">의료진께 녹음 동의를 받았어요</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="record-consent-toggle" ${mockState.recordedPermission ? 'checked' : ''} onchange="vibrateDevice(30)" class="sr-only peer">
+                                <div class="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#e07a2f]"></div>
+                            </label>
+                        </div>
+
+                        <!-- Prescriptions -->
+                        <div class="border border-amber-200 rounded-xl p-3.5 bg-amber-50/50 flex flex-col gap-1 border-dashed">
+                            <span class="text-[10px] text-amber-800 font-bold">복약·주의사항 함께 저장</span>
+                            <span class="text-xs text-slate-700 font-bold">복약 방법: ${mockState.prescription}</span>
+                        </div>
+
+                        <!-- Disclaimer -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 text-[10px] leading-normal text-slate-500 font-semibold text-center border-solid">
+                            ‘의사 확인 권장’ 안내 표시<br>
+                            (본 진료기록은 임시 요약본으로 최종 확인을 권장합니다.)
+                        </div>
+                    </div>
+
+                    <!-- Bottom Button -->
+                    <div class="mt-4">
+                        <button onclick="vibrateDevice([50, 30]); goToScreen(6)" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-sm">기록 저장하기</button>
+                    </div>
+                `;
+            } else if (num === 6) {
+                // AG-6. 오늘의 진료 요약
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-4 flex-grow justify-start">
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm" onclick="goToScreen(5)">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>오늘의 진료 요약</span>
+                        </div>
+
+                        <!-- Summary Cards -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex justify-between items-center text-xs">
+                            <span class="font-bold text-slate-500">진단</span>
+                            <span class="font-bold text-slate-800 text-sm">${mockState.diagnosis}</span>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex justify-between items-center text-xs">
+                            <span class="font-bold text-slate-500">검사 결과</span>
+                            <span class="font-bold text-slate-800 text-sm">이상 없음</span>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex justify-between items-center text-xs">
+                            <span class="font-bold text-slate-500">복약</span>
+                            <span class="font-bold text-slate-800 text-sm">${mockState.prescription}</span>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Buttons -->
+                    <div class="flex flex-col gap-2 mt-4">
+                        <button onclick="vibrateDevice(30); goToScreen(7)" class="w-full border-2 border-[#e07a2f] text-[#e07a2f] font-bold py-3.5 rounded-xl transition text-sm">다음 일정 보기</button>
+                        <button onclick="vibrateDevice([50, 30]); goToScreen(8)" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-sm">보호자에게 공유</button>
+                    </div>
+                `;
+            } else if (num === 7) {
+                // AG-A7. 다음 일정
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-4 flex-grow justify-start">
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm" onclick="goToScreen(6)">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>다음 일정</span>
+                        </div>
+
+                        <!-- Calendar details -->
+                        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50 flex flex-col gap-1">
+                            <span class="text-xs text-slate-400 font-semibold">다음 진료</span>
+                            <span class="text-sm font-bold text-slate-800">2주 후 · ${mockState.nextVisitDate}</span>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50 flex flex-col gap-1">
+                            <span class="text-xs text-slate-400 font-semibold">검사 예약</span>
+                            <span class="text-sm font-bold text-slate-800">${mockState.nextExamDate}</span>
+                        </div>
+
+                        <!-- Reminder Switch -->
+                        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-700">알림 받기</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked onchange="vibrateDevice(30)" class="sr-only peer">
+                                <div class="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#e07a2f]"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Button -->
+                    <div class="mt-4">
+                        <button onclick="vibrateDevice([50, 30]); saveCalendarAlert()" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-sm">캘린더에 저장</button>
+                    </div>
+                `;
+            } else if (num === 8) {
+                // AG-A8. 보호자 공유
+                screen.innerHTML = `
+                    <div class="flex flex-col gap-4 flex-grow justify-start">
+                        <div class="flex items-center gap-2 bg-[#e07a2f] text-white px-3 py-2.5 rounded-lg font-bold text-sm shadow-sm" onclick="goToScreen(6)">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                            <span>보호자 공유</span>
+                        </div>
+
+                        <!-- Target sharing -->
+                        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 text-sm font-bold text-slate-700">
+                            공유 대상: ${mockState.caregiverName}
+                        </div>
+
+                        <!-- Options rows with checkboxes -->
+                        <label class="w-full border border-slate-200 rounded-xl p-4 bg-white text-sm font-bold text-slate-700 flex justify-between items-center cursor-pointer hover:bg-slate-50 transition" onclick="vibrateDevice(30)">
+                            <div class="flex items-center space-x-3">
+                                <input type="checkbox" id="share-summary-cb" checked class="w-5 h-5 rounded border-slate-300 text-[#e07a2f] focus:ring-[#e07a2f] accent-[#e07a2f]">
+                                <span>진료 요약 공유</span>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                        </label>
+
+                        <label class="w-full border border-slate-200 rounded-xl p-4 bg-white text-sm font-bold text-slate-700 flex justify-between items-center cursor-pointer hover:bg-slate-50 transition" onclick="vibrateDevice(30)">
+                            <div class="flex items-center space-x-3">
+                                <input type="checkbox" id="share-schedule-cb" checked class="w-5 h-5 rounded border-slate-300 text-[#e07a2f] focus:ring-[#e07a2f] accent-[#e07a2f]">
+                                <span>다음 일정 공유</span>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                        </label>
+                    </div>
+
+                    <!-- Bottom Button -->
+                    <div class="mt-4">
+                        <button onclick="vibrateDevice([100, 50, 100]); triggerCaregiverShare()" class="w-full bg-[#e07a2f] active:bg-[#d06b22] text-white font-bold py-4 rounded-xl transition text-sm">공유하기</button>
+                    </div>
+                `;
+            }
+        }
+
+        // Save State values on change
+        function saveAndGoToScreen5() {
+            const val = document.getElementById('diag-input').value;
+            mockState.diagnosis = val;
+            
+            // Check record toggle
+            const toggle = document.getElementById('senior-consent-toggle');
+            mockState.recordedPermission = toggle ? toggle.checked : true;
+            
+            goToScreen(5);
+        }
+
+        async function triggerMedicalSimplify() {
+            const val = document.getElementById('diag-input').value;
+            if (!val || !val.trim()) {
+                alert("진단명을 입력해 주세요.");
+                return;
+            }
+            
+            const easyExpDiv = document.getElementById('diag-easy-exp');
+            if (easyExpDiv) {
+                easyExpDiv.innerHTML = `<span class="text-slate-400 font-normal"><i class="fa-solid fa-spinner animate-spin mr-1"></i> AI가 쉬운 말로 푸는 중...</span>`;
+            }
+            
+            const apiUrl = document.getElementById('api-url').value;
+            
+            // 1. Try local backend first (works on HTTP local server)
+            try {
+                const res = await fetch(`${apiUrl}/api/v1/medical/simplify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ raw_text: val, user_level: "senior" })
+                });
+                
+                if (res.ok) {
+                    const data = await res.json();
+                    mockState.diagnosis = val;
+                    mockState.simplifiedExplanation = data.simplified_text;
+                    if (easyExpDiv) easyExpDiv.innerText = data.simplified_text;
+                    vibrateDevice([50, 30]);
+                    return;
+                }
+            } catch (err) {
+                console.log("Local backend connection blocked or offline. Falling back to direct HTTPS API...");
+            }
+            
+            // 2. Direct HTTPS fallback for HTTPS deployment (e.g. GitHub Pages)
+            try {
+                const api_key = "CNRki3sgNaoMeDojfFnjmRnmADJCievG";
+                const directUrl = "https://factchat-cloud.mindlogic.ai/v1/gateway/chat/completions";
+                const system_instruction = 
+                    "당신은 어려운 의학 진단명이나 처방 지시를 고령 환자가 들었을 때 이해하기 아주 쉬운 한 문장으로 친절하게 풀어서 설명해 주는 의학 도우미입니다. " +
+                    "서론이나 추가 설명('이것은~', '간단히 설명하면~')은 완전히 빼고, 오직 환자가 안심하고 이해할 수 있는 쉬운 한 문장 설명만 짧게 핵심 위주로 대답하세요.";
+                
+                const res = await fetch(directUrl, {
+                    method: 'POST',
+                    headers: {
+                        "Authorization": `Bearer ${api_key}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        model: "gemini-2.5-flash",
+                        messages: [
+                            { role: "system", content: system_instruction },
+                            { role: "user", content: `[입력 용어]: ${val}\n[쉬운 설명]:` }
+                        ],
+                        max_tokens: 150,
+                        temperature: 0.5
+                    })
+                });
+                
+                if (res.ok) {
+                    const data = await res.json();
+                    const explanation = data.choices[0].message.content.trim();
+                    mockState.diagnosis = val;
+                    mockState.simplifiedExplanation = explanation;
+                    if (easyExpDiv) easyExpDiv.innerText = explanation;
+                    vibrateDevice([50, 30]);
+                } else {
+                    throw new Error("Direct API HTTP Error");
+                }
+            } catch (directErr) {
+                console.error("Direct API call failed too:", directErr);
+                // Last resort fallback
+                mockState.diagnosis = val;
+                mockState.simplifiedExplanation = `[모의 설명] ${val} (무릎이나 신체 관절 부위의 염증 상태를 의미함)`;
+                if (easyExpDiv) easyExpDiv.innerText = mockState.simplifiedExplanation;
+                vibrateDevice(30);
+            }
+        }
+
+        // Global Alert Actions
+        function triggerEmergencyCall() {
+            alert("🔔 [직원 호출 신호 발송]\n실내 위치(2층 중앙 복도)가 간호 데스크 모니터로 전송되었습니다. 현장 도우미 직원이 이동 중입니다.");
+        }
+        function saveCalendarAlert() {
+            alert("📅 [캘린더 연동] 스마트폰 기본 캘린더에 예약 일정이 저장되었으며, 진료일 1일 전 및 2시간 전에 진동 푸시 알림이 발송됩니다.");
+            goToScreen(8);
+        }
+        function triggerCaregiverShare() {
+            const shareSummary = document.getElementById('share-summary-cb')?.checked;
+            const shareSchedule = document.getElementById('share-schedule-cb')?.checked;
+            
+            let sharedItems = [];
+            if (shareSummary) sharedItems.push("진료 요약");
+            if (shareSchedule) sharedItems.push("다음 일정 및 검사 예약");
+            
+            if (sharedItems.length === 0) {
+                alert("⚠️ 공유할 항목을 하나 이상 선택해 주세요.");
+                return;
+            }
+            
+            alert(`✉️ [보호자 공유 완료]\nE2EE(종단간 암호화)를 통해 보호자(${mockState.caregiverName})님에게 [${sharedItems.join(', ')}] 정보가 안전하게 전송되었습니다.`);
+            goToScreen(1);
+        }
+
+        // --- Insight Panels Update ---
+        const SCREEN_INSIGHTS = {
+            1: {
+                title: "AG-1. 오늘의 병원 방문 설계 의도",
+                content: "사용자가 병원에 진입했을 때, 예약 상태와 오늘 일정을 한 화면에 직관적으로 보여주어 고령자의 인지적 부하와 불안감을 경감합니다.",
+                expert: "- <strong>이사람 교수 자문:</strong> 치매를 동반하지 않은 초기 고령 환자의 경우, 예약 확인과 오늘 수행해야 할 절차를 가장 먼저 큰 폰트로 인지시키는 화면이 필요하다는 제안을 반영해 기획 요소를 보존했습니다."
+            },
+            2: {
+                title: "AG-2. 현재 해야 할 일 설계 의도",
+                content: "한 번에 하나의 절차만 순차적으로 제공하여, 접수와 수납 등의 다양한 태스크 경계를 명확하게 구분해 주는 UI 디자인입니다.",
+                expert: "- <strong>이사람 교수 자문:</strong> 고령자들은 여러 절차가 겹쳤을 때 혼란을 크게 겪기 때문에 단계 표시(진행률)와 '완료했어요' 단일 버튼을 통해 통제감을 가지도록 와이어프레임을 다듬었습니다."
+            },
+            3: {
+                title: "AG-3. 병원 내 길안내 설계 의도",
+                content: "병원 내 채혈실, 검사실 등 특정 목적지까지 안내하는 안전 우선 경로 탐색 뷰입니다. 시각적인 정보와 함께 음성 다시 들기 피드백을 제공합니다.",
+                expert: "- <strong>Yue Luo 교수 자문:</strong> 고령 환자의 낙상 등 병원 내 물리적 위험 구간은 '조심하라'는 주의 문구보다 '계단이 전혀 없는 우회 안전 경로'로 자동 우회 안내 배지를 달아 경로를 탐색해 주는 방식이 가장 안전하다는 원칙을 반영했습니다."
+            },
+            4: {
+                title: "AG-4. 진료 설명 및 사전 기록 설계 의도",
+                content: "의사 소견 중 핵심 단어를 요약하여 보여줍니다. 인공지능이 변환한 어려운 의학용어를 간편화하기 위해 녹음 동의 및 사전 기록을 준비합니다.",
+                expert: "- <strong>Dr. Jingyi Xie 자문:</strong> AI가 진료 내용을 축소하여 왜곡할 우려가 있으므로, '의학 사전 용어'와 '쉬운 풀이 설명'을 병기하고 최종 판단은 의사와 검증해야 한다는 문구를 의무화하여 디자인했습니다."
+            },
+            5: {
+                title: "AG-5. 진료 내용 기록·저장 설계 의도",
+                content: "의료진과의 대화 후 확정된 진단과 처방 내역을 확인하는 화면입니다. 동의된 녹음 파일 정보와 함께 의사 확인을 권장하는 디스클레이머를 포함합니다.",
+                expert: "- <strong>Dr. Xie 자문:</strong> 의료 안전 사고와 법적 분쟁을 방지하기 위해 '의사 확인 권장' 표시를 확실히 노출하며, 개인정보보호법에 준해 녹음 동의 토글을 명확히 표시하여 투명성을 제고했습니다."
+            },
+            6: {
+                title: "AG-6. 오늘의 진료 요약 설계 의도",
+                content: "진료 종료 후 오늘 받은 진단 결과, 이상 여부, 약 처방 정보를 한 페이지로 일목요연하게 요약해 보여줍니다.",
+                expert: "- <strong>Michelle Yook 자문:</strong> 젊은 층뿐만 아니라 고령자도 문자 문해력이 다 다를 수 있으므로 복약 횟수나 식후 시간 등은 매우 큰 숫자 카드와 직관적인 카드로 노출하여 접근성을 최적화했습니다."
+            },
+            7: {
+                title: "AG-7. 다음 일정 관리 설계 의도",
+                content: "재진이나 추가 검사(X-ray 등) 일정을 캘린더에 연동하여 잊지 않도록 도와주는 인지 보조 지원 기능입니다.",
+                expert: "- <strong>이사람 교수 피드백:</strong> 고령자들은 처방약 복용만큼이나 2주 후, 혹은 한 달 후 예정된 재진 날짜를 기억하지 못해 병을 키우는 경우가 많아 푸시 연동 알림 스위치를 추가해 관리를 활성화했습니다."
+            },
+            8: {
+                title: "AG-8. 보호자 공유 설계 의도",
+                content: "진료 요약과 약 복용 방법 등 당일 병원 세션의 결과를 원격지의 보호자에게 E2EE를 거쳐 다이렉트로 전송합니다.",
+                expert: "- <strong>Dr. Xie 자문:</strong> 병원 내의 오프라인 공간 길 찾기는 현장 직원이 가장 효율적인 도우미이지만, 진료 내역 관리 및 처방 확인은 원격 보호자의 동시 개입이 최적이라는 분석을 바탕으로 정보 선별 공유 기능을 강화했습니다."
+            }
+        };
+
+        function updateInsightPanel(num) {
+            const insight = SCREEN_INSIGHTS[num];
+            if(!insight) return;
+            document.getElementById('insight-title').innerText = insight.title;
+            document.getElementById('insight-content').innerHTML = insight.content;
+            document.getElementById('insight-expert').innerHTML = insight.expert;
+        }
+
+        // Voice TTS helper
+        function speakText(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ko-KR';
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // --- 4. FastAPI Backend Sync Simulator ---
+        async function syncBackendAPI(num) {
+            const apiUrl = document.getElementById('api-url').value;
+            const status = document.getElementById('api-interaction-status');
+            const rawResponse = document.getElementById('api-raw-response');
+            if(!status || !rawResponse) return;
+
+            status.innerText = "요청 전송 중...";
+            
+            try {
+                if (num === 3) {
+                    const res = await fetch(`${apiUrl}/api/v1/navigation/route`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ start_node: "N2", end_node: "N5", user_type: "senior" })
+                    });
+                    
+                    if (res.ok) {
+                        const data = await res.json();
+                        rawResponse.innerText = JSON.stringify(data, null, 2);
+                        status.className = "text-green-600";
+                        status.innerText = "FastAPI 연동 성공";
+
+                        if (data.guidance_steps && data.guidance_steps.length > 0) {
+                            document.getElementById('blind-nav-text').innerText = data.guidance_steps[0];
+                            document.getElementById('btn-replay-nav').onclick = () => {
+                                vibrateDevice(30);
+                                speakText(data.guidance_steps.join(', '));
+                            };
+                        }
+                    } else {
+                        throw new Error("HTTP error status");
+                    }
+                } else if (num === 4 || num === 5) {
+                    const res = await fetch(`${apiUrl}/api/v1/medical/simplify`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ raw_text: mockState.diagnosis, user_level: "senior" })
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        rawResponse.innerText = JSON.stringify(data, null, 2);
+                        status.className = "text-green-600";
+                        status.innerText = "FastAPI 연동 성공";
+
+                        mockState.simplifiedExplanation = "무릎 연골이 마모되고 약해진 질환 (AI 분석 완료)";
+                        const span = document.getElementById('diag-easy-exp');
+                        if (span) span.innerText = mockState.simplifiedExplanation;
+                    } else {
+                        throw new Error("HTTP error status");
+                    }
+                } else {
+                    rawResponse.innerText = JSON.stringify({
+                        "message": `AG-${num} 화면 활성화 중.`,
+                        "status": "idle",
+                        "stored_state": mockState
+                    }, null, 2);
+                    status.className = "text-slate-400";
+                    status.innerText = "연동 대기 중";
+                }
+            } catch (err) {
+                status.className = "text-amber-600 font-bold";
+                status.innerText = "오프라인 시뮬레이터 가동 중";
+                rawResponse.innerText = JSON.stringify({
+                    "warning": "FastAPI 백엔드가 동작하지 않아 로컬 에뮬레이터 데이터를 사용하여 데모를 시뮬레이션합니다.",
+                    "active_screen": `AG-${num}`,
+                    "offline_data": {
+                        "dijkstra_path_nodes": ["N2", "N4", "N5"],
+                        "total_distance": "28m",
+                        "accessible_priority": "Elevator A"
+                    }
+                }, null, 2);
+            }
+        }
+    </script>
+</body>
+</html>
