@@ -618,9 +618,11 @@
                     if (easyExpDiv) easyExpDiv.innerText = data.simplified_text;
                     vibrateDevice([50, 30]);
                     return;
+                } else {
+                    throw new Error("Backend API returned error status: " + res.status);
                 }
             } catch (err) {
-                console.log("Local backend connection blocked or offline. Falling back to direct HTTPS API...");
+                console.log("Local backend connection blocked or offline. Falling back to direct HTTPS API...", err);
             }
             
             // 2. Direct HTTPS fallback for HTTPS deployment (e.g. GitHub Pages)
