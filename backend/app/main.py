@@ -171,7 +171,6 @@ def call_mindlogic_gateway(raw_text: str) -> str:
             {"role": "system", "content": system_instruction},
             {"role": "user", "content": prompt}
         ],
-        "max_tokens": 150,
         "temperature": 0.5
     }
     
