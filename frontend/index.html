@@ -120,6 +120,18 @@
                 <div class="flex-grow flex flex-col justify-between pt-8 pb-6 px-5 overflow-y-auto app-screen-view" id="phone-screen-content">
                     <!-- Screen content injected dynamically -->
                 </div>
+
+                <!-- Custom In-App Alert Modal -->
+                <div id="custom-alert-modal" class="absolute inset-0 z-50 flex items-center justify-center p-5 bg-slate-900/60 backdrop-blur-sm hidden transition-all duration-300 opacity-0">
+                    <div class="bg-white w-full max-w-[290px] rounded-3xl p-6 shadow-2xl transform scale-95 transition-all duration-300 flex flex-col items-center text-center">
+                        <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center text-2xl text-[#e07a2f] mb-4" id="alert-icon-container">
+                            <i class="fa-solid fa-bell"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800 mb-2" id="alert-title">알림 제목</h3>
+                        <p class="text-xs text-slate-600 font-semibold leading-relaxed mb-6 whitespace-pre-line" id="alert-message">알림 내용이 표시됩니다.</p>
+                        <button id="alert-confirm-btn" class="w-full bg-[#e07a2f] active:bg-[#d06b22] hover:bg-[#ff9c4f] text-white font-bold py-3.5 rounded-xl transition text-sm shadow">확인</button>
+                    </div>
+                </div>
             </div>
             <div class="text-xs text-slate-400 mt-2 hidden md:block">※ 휴대폰으로 이 페이지를 열면 실제 전체화면 앱으로 작동합니다.</div>
         </section>
@@ -592,7 +604,7 @@
         async function triggerMedicalSimplify() {
             const val = document.getElementById('diag-input').value;
             if (!val || !val.trim()) {
-                alert("진단명을 입력해 주세요.");
+                showCustomAlert("입력 확인", "진단명을 입력해 주세요.", "fa-solid fa-circle-exclamation text-amber-500");
                 return;
             }
             
@@ -671,11 +683,19 @@
 
         // Global Alert Actions
         function triggerEmergencyCall() {
-            alert("🔔 [직원 호출 신호 발송]\n실내 위치(2층 중앙 복도)가 간호 데스크 모니터로 전송되었습니다. 현장 도우미 직원이 이동 중입니다.");
+            showCustomAlert(
+                "직원 호출 완료", 
+                "실내 위치(2층 중앙 복도)가 간호 데스크 모니터로 전송되었습니다.\n현장 도우미 직원이 이동 중입니다.", 
+                "fa-solid fa-phone-volume text-[#e07a2f]"
+            );
         }
         function saveCalendarAlert() {
-            alert("📅 [캘린더 연동] 스마트폰 기본 캘린더에 예약 일정이 저장되었으며, 진료일 1일 전 및 2시간 전에 진동 푸시 알림이 발송됩니다.");
-            goToScreen(8);
+            showCustomAlert(
+                "캘린더 저장 완료", 
+                "스마트폰 기본 캘린더에 예약 일정이 저장되었으며, 진료일 1일 전 및 2시간 전에 진동 푸시 알림이 발송됩니다.", 
+                "fa-solid fa-calendar-check text-[#e07a2f]", 
+                () => { goToScreen(8); }
+            );
         }
         function triggerCaregiverShare() {
             const shareSummary = document.getElementById('share-summary-cb')?.checked;
@@ -686,12 +706,20 @@
             if (shareSchedule) sharedItems.push("다음 일정 및 검사 예약");
             
             if (sharedItems.length === 0) {
-                alert("⚠️ 공유할 항목을 하나 이상 선택해 주세요.");
+                showCustomAlert(
+                    "선택 필요", 
+                    "공유할 항목을 하나 이상 선택해 주세요.", 
+                    "fa-solid fa-circle-exclamation text-amber-500"
+                );
                 return;
             }
             
-            alert(`✉️ [보호자 공유 완료]\nE2EE(종단간 암호화)를 통해 보호자(${mockState.caregiverName})님에게 [${sharedItems.join(', ')}] 정보가 안전하게 전송되었습니다.`);
-            goToScreen(1);
+            showCustomAlert(
+                "보호자 공유 완료", 
+                `E2EE(종단간 암호화)를 통해 보호자(${mockState.caregiverName})님에게 [${sharedItems.join(', ')}] 정보가 안전하게 전송되었습니다.`, 
+                "fa-solid fa-share-nodes text-[#e07a2f]", 
+                () => { goToScreen(1); }
+            );
         }
 
         // --- Insight Panels Update ---
@@ -744,6 +772,35 @@
             document.getElementById('insight-title').innerText = insight.title;
             document.getElementById('insight-content').innerHTML = insight.content;
             document.getElementById('insight-expert').innerHTML = insight.expert;
+        }
+
+        // Custom In-App Alert Dialog Trigger
+        function showCustomAlert(title, message, iconClass = 'fa-solid fa-bell', callback = null) {
+            const modal = document.getElementById('custom-alert-modal');
+            const alertTitle = document.getElementById('alert-title');
+            const alertMessage = document.getElementById('alert-message');
+            const alertIcon = document.getElementById('alert-icon-container');
+            const confirmBtn = document.getElementById('alert-confirm-btn');
+
+            if (!modal || !alertTitle || !alertMessage || !alertIcon || !confirmBtn) return;
+
+            alertTitle.innerText = title;
+            alertMessage.innerText = message;
+            alertIcon.innerHTML = `<i class="${iconClass}"></i>`;
+
+            confirmBtn.onclick = function() {
+                modal.classList.add('opacity-0');
+                modal.querySelector('div').classList.add('scale-95');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    if (callback) callback();
+                }, 200);
+            };
+
+            modal.classList.remove('hidden');
+            modal.offsetHeight; // force reflow
+            modal.classList.remove('opacity-0');
+            modal.querySelector('div').classList.remove('scale-95');
         }
 
         // Voice TTS helper
